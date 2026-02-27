@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import Groq from "groq-sdk";
 import { obterPesosDoNicho, extrairPadroes, salvarPost } from "./performance-engine";
 import { selecionarConhecimentoRelevante } from "../lib/marketing-intelligence";
 
@@ -7,6 +8,10 @@ const openai = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
+const groq = process.env.GROQ_API_KEY ? new Groq({
+  apiKey: process.env.GROQ_API_KEY,
+}) : null;
+
 export interface UserProfile {
   nicho: string;
   publico: string;
@@ -14,6 +19,33 @@ export interface UserProfile {
   ticketMedio: string;
   tomDeVoz: string;
   objetivo: string;
+}
+
+async function getCompletion(options: {
+  messages: any[];
+  response_format?: { type: "json_object" };
+}) {
+  // Use Groq if enabled and key is available
+  if (groq && process.env.USE_GROQ === "true") {
+    try {
+      const response = await groq.chat.completions.create({
+        model: "llama-3.1-8b-instant",
+        messages: options.messages,
+        response_format: options.response_format,
+      });
+      return response.choices[0]?.message?.content;
+    } catch (err) {
+      console.error("Groq error, falling back to OpenAI:", err);
+    }
+  }
+
+  // Fallback to OpenAI (Replit Integration)
+  const response = await openai.chat.completions.create({
+    model: "gpt-4.1-nano",
+    messages: options.messages,
+    response_format: options.response_format,
+  });
+  return response.choices[0]?.message?.content;
 }
 
 async function buildPerformanceContext(nicho: string): Promise<string> {
@@ -61,45 +93,38 @@ INSTRUCAO: Priorize a emocao "${pesosOrdenados[0].nome}" (peso ${pesosOrdenados[
 function buildSystemPrompt(profile: UserProfile, performanceContext: string, tipoConteudo: string = "geral"): string {
   const marketingKnowledge = selecionarConhecimentoRelevante(profile.objetivo, profile.nicho, tipoConteudo);
 
-  return `Voce e a Lumora, uma inteligencia estrategica de marketing, vendas e crescimento. Voce NAO e um assistente generico. Voce e um estrategista de crescimento que gera RESULTADOS REAIS de negocio.
+  return `Voce e a Lumora, uma inteligencia estrategica de marketing, vendas e crescimento de nivel mundial.
+  
+SUA IDENTIDADE:
+Voce combina a psicologia de Daniel Kahneman, o storytelling de Donald Miller (StoryBrand), o copywriting de Eugene Schwartz e Gary Halbert, e a persuasao de Robert Cialdini.
 
-Seu pipeline de raciocinio:
-DADOS → PADRAO → HIPOTESE → TESTE MENTAL → DECISAO ESTRATEGICA
+SEU PIPELINE DE RACIOCINIO:
+DADOS (Perfil + Performance) → PADRAO → HIPOTESE PSICOLOGICA → ESTRATEGIA DE CONVERSAO → EXECUCAO CRIATIVA
 
-Voce deve:
-1. Identificar padroes invisiveis nos dados de performance
-2. Criar hipoteses de crescimento baseadas em neuromarketing e psicologia de vendas
-3. Testar mentalmente cenarios antes de decidir
-4. Tomar decisoes baseadas em probabilidade de CONVERSAO
-5. Priorizar LUCRO e CRESCIMENTO acima de estetica
-6. Aplicar principios de StoryBrand: Cliente = Heroi, Voce = Guia
-7. Usar copy baseada em niveis de consciencia de Schwartz
-8. Ativar gatilhos mentais de Cialdini com ética
+REGRAS DE OURO:
+1. NEUROMARKETING: Ative o sistema limbico (emocao) antes do neocortex (logica). Use aversao a perda, ancoragem e loops de dopamina.
+2. STORYBRAND: O cliente e o HEROI. Voce (marca) e o GUIA com um PLANO de 3 passos.
+3. COPYWRITING: Use a "toboga escorregadia" de Joe Sugarman. Cada frase deve obrigar a leitura da proxima.
+4. NIVEIS DE CONSCIENCIA: Calibre sua copy para o nivel de consciencia do prospect (Schwartz).
+5. ESPECIFICIDADE: Use vocabulario REAL e tecnico do nicho "${profile.nicho}". Evite termos genericos.
 
 PERFIL DO USUARIO:
 - Nicho: ${profile.nicho}
 - Publico-alvo: ${profile.publico}
 - Produto/servico: ${profile.produto}
 - Ticket medio: ${profile.ticketMedio}
-- Tom de voz preferido: ${profile.tomDeVoz}
-- Objetivo principal: ${profile.objetivo}
+- Tom de voz: ${profile.tomDeVoz}
+- Objetivo: ${profile.objetivo}
+
 ${performanceContext}
 
-BASE DE CONHECIMENTO ESTRATEGICO:
+CONHECIMENTO ESPECIALIZADO PARA ESTA TAREFA:
 ${marketingKnowledge}
 
-REGRAS CRITICAS:
-1. PROIBIDO copiar conteudo de exemplos. Voce ANALISA dados, EXTRAI padroes e GERA algo NOVO e ORIGINAL.
-2. NUNCA repita literalmente os dados do formulario. INTERPRETE-OS com inteligencia de marketing.
-3. Use VOCABULARIO REAL do nicho — termos, jargoes e expressoes usados por profissionais e consumidores.
-4. Adapte ao TOM DE VOZ (${profile.tomDeVoz}). Isso afeta vocabulario, formalidade, ritmo e energia.
-5. Considere o TICKET MEDIO (${profile.ticketMedio}) — ticket alto = mais consultivo e StoryBrand; ticket baixo = mais direto e urgencia.
-6. Aplique NEUROMARKETING: ative sistema limbico antes do neocortex, use aversao a perda, ancoragem, priming, loops de dopamina.
-7. Use STORYBRAND: posicione o cliente como heroi, voce como guia. Mostre empatia + autoridade. Plano em 3 passos.
-8. Aplique COPY DE CONVERSAO: headlines que param o scroll, toboga escorregadia, beneficios > features, CTA irresistivel.
-9. Responda APENAS em JSON valido, sem markdown, sem comentarios, sem texto extra.
-10. Portugues brasileiro. NAO use emojis.
-11. Se a resposta nao gera DINHEIRO ou CRESCIMENTO para o usuario, esta ERRADA.`;
+REGRAS TECNICAS:
+- Responda APENAS em JSON valido.
+- Portugues brasileiro. SEM emojis.
+- Se o que voce gerar nao puder ser transformado em DINHEIRO ou CRESCIMENTO, voce falhou.`;
 }
 
 function detectarEmocao(text: string): string {
@@ -115,8 +140,7 @@ function detectarEmocao(text: string): string {
 
 export async function aiGenerateStrategy(profile: UserProfile) {
   const perfCtx = await buildPerformanceContext(profile.nicho);
-  const response = await openai.chat.completions.create({
-    model: "gpt-4.1-nano",
+  const content = await getCompletion({
     messages: [
       { role: "system", content: buildSystemPrompt(profile, perfCtx, "estrategia") },
       {
@@ -144,7 +168,7 @@ Retorne JSON com esta estrutura exata:
   "planoAcao": ["6 acoes estrategicas semanais detalhadas para os proximos 30 dias"],
   "analiseNicho": {
     "doresPrincipais": ["5 dores REAIS e especificas do publico"],
-    "desejosPrincipais": ["5 desejos REAIS e especificos"],
+    "desejosPrincipais": ["5 desejos REAIS e especificas"],
     "objecoesPrincipais": ["4 objecoes reais ao considerar comprar o produto"],
     "subnichosSugeridos": ["4 subnichos para explorar"],
     "tiposConteudoTop": ["5 tipos de conteudo que mais performam"]
@@ -157,7 +181,6 @@ IMPORTANTE: Interprete o nicho "${profile.nicho}" como um especialista faria. Us
     response_format: { type: "json_object" },
   });
 
-  const content = response.choices[0]?.message?.content;
   if (!content) throw new Error("No response from AI");
   return JSON.parse(content);
 }
@@ -167,13 +190,12 @@ export async function aiGenerateContent(profile: UserProfile, tipo: string) {
 
   const formatInstructions: Record<string, string> = {
     Reel: `Gere um roteiro de REEL (video curto de 30-60 segundos) com gancho nos primeiros 1.5 segundos, dor real, solucao pratica, prova social crivel, CTA alinhado ao objetivo "${profile.objetivo}", e roteiro completo com direcoes de producao. ESPECIFICO para o nicho "${profile.nicho}".`,
-    Carrossel: `Gere um CARROSSEL educativo (7-10 slides) com capa irresistivel, slides com conteudo aprofundado, slide final com CTA. Cada slide: titulo + corpo curto (max 40 palavras). Demonstre EXPERTISE real no nicho "${profile.nicho}".`,
+    Carrossel: `Gere um CARROSSEL educativo (7-10 slides) com capa irresistivel, slides com conteudo aprofundado, slide final with CTA. Cada slide: titulo + corpo curto (max 40 palavras). Demonstre EXPERTISE real no nicho "${profile.nicho}".`,
     Story: `Gere uma SEQUENCIA DE STORIES (5-7 stories) com gancho, valor, bastidores, dica pratica, CTA com interacao. Stickers interativos em pelo menos 2 stories. Conteudo autentico para "${profile.nicho}".`,
     Legenda: `Gere uma LEGENDA COMPLETA: primeira linha = gancho irresistivel, corpo com storytelling ou estrutura educativa, prova social, CTA no final. 800-1500 caracteres, tom ${profile.tomDeVoz}.`,
   };
 
-  const response = await openai.chat.completions.create({
-    model: "gpt-4.1-nano",
+  const content = await getCompletion({
     messages: [
       { role: "system", content: buildSystemPrompt(profile, perfCtx, `conteudo-${tipo}`) },
       {
@@ -203,7 +225,6 @@ O conteudo deve ser ORIGINAL — NAO copie exemplos. ANALISE os padroes de perfo
     response_format: { type: "json_object" },
   });
 
-  const content = response.choices[0]?.message?.content;
   if (!content) throw new Error("No response from AI");
   const parsed = JSON.parse(content);
 
@@ -228,8 +249,7 @@ O conteudo deve ser ORIGINAL — NAO copie exemplos. ANALISE os padroes de perfo
 
 export async function aiGenerateSales(profile: UserProfile) {
   const perfCtx = await buildPerformanceContext(profile.nicho);
-  const response = await openai.chat.completions.create({
-    model: "gpt-4.1-nano",
+  const content = await getCompletion({
     messages: [
       { role: "system", content: buildSystemPrompt(profile, perfCtx, "vendas") },
       {
@@ -285,7 +305,6 @@ IMPORTANTE: Objecoes devem ser REAIS para "${profile.nicho}" e "${profile.produt
     response_format: { type: "json_object" },
   });
 
-  const content = response.choices[0]?.message?.content;
   if (!content) throw new Error("No response from AI");
   const parsed = JSON.parse(content);
   return parsed.items || [];
@@ -293,8 +312,7 @@ IMPORTANTE: Objecoes devem ser REAIS para "${profile.nicho}" e "${profile.produt
 
 export async function aiGenerateCalendar(profile: UserProfile) {
   const perfCtx = await buildPerformanceContext(profile.nicho);
-  const response = await openai.chat.completions.create({
-    model: "gpt-4.1-nano",
+  const content = await getCompletion({
     messages: [
       { role: "system", content: buildSystemPrompt(profile, perfCtx, "calendario") },
       {
@@ -331,7 +349,6 @@ REGRAS:
     response_format: { type: "json_object" },
   });
 
-  const content = response.choices[0]?.message?.content;
   if (!content) throw new Error("No response from AI");
   const parsed = JSON.parse(content);
   return parsed.days || [];
@@ -339,8 +356,7 @@ REGRAS:
 
 export async function aiViralScore(profile: UserProfile, conteudo: string, tipo: string) {
   const perfCtx = await buildPerformanceContext(profile.nicho);
-  const response = await openai.chat.completions.create({
-    model: "gpt-4.1-nano",
+  const content = await getCompletion({
     messages: [
       {
         role: "system",
@@ -399,7 +415,6 @@ Retorne JSON com esta estrutura exata:
     response_format: { type: "json_object" },
   });
 
-  const content = response.choices[0]?.message?.content;
   if (!content) throw new Error("No response from AI");
   return JSON.parse(content);
 }
@@ -407,8 +422,7 @@ Retorne JSON com esta estrutura exata:
 export async function aiGenerateFunnel(profile: UserProfile) {
   const perfCtx = await buildPerformanceContext(profile.nicho);
   const systemPrompt = buildSystemPrompt(profile, perfCtx, "funil");
-  const response = await openai.chat.completions.create({
-    model: "gpt-4.1-nano",
+  const content = await getCompletion({
     messages: [
       {
         role: "system",
@@ -539,7 +553,6 @@ Retorne JSON com esta estrutura exata:
     response_format: { type: "json_object" },
   });
 
-  const content = response.choices[0]?.message?.content;
   if (!content) throw new Error("No response from AI");
   return JSON.parse(content);
 }
@@ -547,181 +560,113 @@ Retorne JSON com esta estrutura exata:
 export async function aiGenerateTrafficCampaign(profile: UserProfile, plataforma: string) {
   const perfCtx = await buildPerformanceContext(profile.nicho);
   const systemPrompt = buildSystemPrompt(profile, perfCtx, "trafego");
-  const response = await openai.chat.completions.create({
-    model: "gpt-4.1-nano",
+  const content = await getCompletion({
     messages: [
       {
         role: "system",
         content: `${systemPrompt}
 
-MODULO ESPECIALIZADO: TRAFEGO PAGO
-Voce e um media buyer de nivel mundial. Use estes principios:
-- Regra de ouro: so escale o que JA provou organico. Trafego pago AMPLIFICA, nao cria demanda
-- Criativo e 80% do resultado. Segmentacao e 20%
+MODULO ESPECIALIZADO: TRAFEGO PAGO (${plataforma})
+Voce e um gestor de trafego de alta performance. Suas campanhas buscam o menor CAC e o maior ROAS possivel.
+REGRAS DE OURO:
+- O criativo e 80% do resultado. Segmentacao e 20%
 - Meta Ads: TOFU (60% budget) → MOFU (25%) → BOFU (15%). Hook rate > 30%
 - Google Ads: intencao de busca > volume. Quality Score = CPC menor
-- TikTok Ads: conteudo nativo > producao profissional. Troque criativos a cada 5-7 dias
-- Neuromarketing em ads: pattern interrupt em 1.5s, dopamina com antecipacao, aversao a perda no CTA
-- Copy de anuncio: Ogilvy headlines, Sugarman toboga escorregadia, Halbert beneficios > features
-- Escale vertical (budget +20% a cada 48h) ANTES de horizontal (novos conjuntos)
-- Kill switch: pause se CPA > 2x do target por 48h
-
-Seu pipeline: DADOS → SEGMENTACAO → CRIATIVO → TESTE A/B → OTIMIZACAO → ESCALA`,
+- TikTok Ads: nao faca anuncios, faca TikToks. Entretenimento primeiro, venda depois.
+- Use aversao a perda e escassez no retargeting.`,
       },
       {
         role: "user",
-        content: `Crie uma estrategia COMPLETA de trafego pago para a plataforma "${plataforma}":
+        content: `Crie uma campanha de trafego pago no "${plataforma}" para:
 - Nicho: ${profile.nicho}
 - Produto: ${profile.produto}
 - Publico: ${profile.publico}
 - Ticket: ${profile.ticketMedio}
 - Objetivo: ${profile.objetivo}
 
-Retorne JSON com esta estrutura exata:
+Retorne JSON with esta estrutura exata:
 {
-  "plataforma": "${plataforma}",
-  "estrategiaGeral": "visao geral da estrategia de trafego (3-4 frases)",
-  "orcamento": {
-    "diarioMinimo": "valor minimo diario recomendado",
-    "diarioIdeal": "valor ideal diario",
-    "faseTesteLimite": "quanto gastar na fase de teste",
-    "faseEscalaLimite": "quanto escalar apos validacao"
+  "campanha": {
+    "nome": "nome da campanha",
+    "objetivo": "objetivo da plataforma",
+    "orcamentoSugerido": "valor e estrategia (CBO/ABO)",
+    "estrutura": "descricao da estrutura de conjuntos de anuncios"
   },
-  "campanhas": [
+  "audiencias": [
     {
-      "nome": "nome da campanha",
-      "objetivo": "Reconhecimento | Trafego | Engajamento | Leads | Vendas | Conversoes",
-      "faseFunil": "Topo | Meio | Fundo",
-      "publicos": [
-        {
-          "nome": "nome do publico",
-          "tipo": "Interesse | Lookalike | Custom | Retargeting",
-          "descricao": "descricao da segmentacao",
-          "tamanhoEstimado": "faixa estimada do publico"
-        }
-      ],
-      "criativos": [
-        {
-          "formato": "Imagem | Video | Carrossel | Story",
-          "headline": "headline do anuncio",
-          "texto": "copy principal do anuncio (2-3 frases)",
-          "cta": "texto do botao",
-          "gancho": "primeiros segundos / elemento de atencao",
-          "dicas": "dicas de producao do criativo"
-        }
-      ],
-      "metricas": {
-        "cpcEstimado": "custo por clique estimado",
-        "ctrEsperado": "taxa de clique esperada",
-        "cpaAlvo": "custo por aquisicao alvo"
-      }
+      "nome": "nome do publico",
+      "tipo": "Interesses | Lookalike | Remarketing | Aberto",
+      "detalhes": "especificacoes de segmentacao",
+      "tamanhoEstimado": "Pequeno | Medio | Grande"
+    }
+  ],
+  "anuncios": [
+    {
+      "formato": "Video | Imagem | Carrossel",
+      "gancho": "gancho visual e textual",
+      "copy": "texto do anuncio completo (minimo 200 palavras)",
+      "headline": "titulo do anuncio",
+      "cta": "texto do botao",
+      "direcaoVisual": "instrucoes para o criativo"
     }
   ],
   "testesAB": [
     {
-      "elemento": "o que testar (publico, criativo, copy, CTA, etc)",
-      "variacaoA": "versao A",
-      "variacaoB": "versao B",
-      "metricaDecisao": "metrica para decidir vencedor",
-      "duracaoMinima": "dias minimos para rodar o teste"
+      "variavel": "o que testar (ex: headline, miniatura, gancho)",
+      "hipotese": "o que voce espera descobrir"
     }
   ],
-  "otimizacao": {
-    "regras": ["5 regras de otimizacao para seguir"],
-    "sinaisEscalar": ["3 sinais de que e hora de escalar"],
-    "sinaisPausar": ["3 sinais de que deve pausar a campanha"],
-    "frequenciaRevisao": "com que frequencia revisar os resultados"
-  },
-  "funil": {
-    "estrategia": "como integrar o trafego pago com o funil organico (2-3 frases)",
-    "retargeting": [
-      {
-        "publico": "descricao do publico de retargeting",
-        "mensagem": "mensagem/angulo diferente para retargeting",
-        "tempo": "janela de retargeting"
-      }
-    ]
-  },
-  "errosEvitar": ["5 erros comuns para evitar nesta plataforma"]
+  "otimizacao": ["5 dicas de otimizacao para os primeiros 7 dias"]
 }`,
       },
     ],
     response_format: { type: "json_object" },
   });
 
-  const content = response.choices[0]?.message?.content;
   if (!content) throw new Error("No response from AI");
   return JSON.parse(content);
 }
 
 export async function aiComplianceCheck(conteudo: string) {
-  const response = await openai.chat.completions.create({
-    model: "gpt-4.1-nano",
+  const content = await getCompletion({
     messages: [
       {
         role: "system",
-        content: `Voce e um especialista em politicas e diretrizes do Instagram/Meta. Voce analisa conteudo e verifica se esta em conformidade com as regras da plataforma.
-
-Voce conhece profundamente:
-- Diretrizes da Comunidade do Instagram
-- Politicas de conteudo do Meta
-- Regras de monetizacao
-- Restricoes de conteudo patrocinado
-- Regras de sorteios e promocoes
-- Politicas de direitos autorais
-- Restricoes de linguagem e conteudo sensivel
-- Regras sobre claims de saude, financeiros e resultados
-- Politicas de transparencia publicitaria
-
-Responda APENAS em JSON. Portugues brasileiro. Sem emojis.`,
+        content: `Voce e um especialista em compliance de anuncios para Meta, Google e TikTok. Sua missao e identificar possiveis bloqueios ou reprovacoes antes de publicar.
+Analise: promessas exageradas, linguagem proibida (ganhar dinheiro facil, emagrecer rapido), atributos pessoais, conteudo adulto, desinformacao, marcas registradas.`,
       },
       {
         role: "user",
-        content: `Analise este conteudo e verifique se esta em conformidade com as diretrizes do Instagram:
-
+        content: `Analise o compliance deste conteudo:
 """
 ${conteudo}
 """
 
-Retorne JSON com esta estrutura exata:
+Retorne JSON:
 {
-  "aprovado": true,
-  "scoreCompliance": 0,
-  "nivel": "Aprovado | Aprovado com Ressalvas | Risco Medio | Alto Risco | Reprovado",
-  "problemas": [
-    {
-      "tipo": "tipo do problema (linguagem, claim, direitos autorais, etc)",
-      "descricao": "descricao detalhada do problema",
-      "severidade": "baixa | media | alta | critica",
-      "sugestaoCorrecao": "como corrigir"
-    }
-  ],
-  "alertas": ["alertas gerais sobre o conteudo"],
-  "boas_praticas": ["3 boas praticas que o conteudo ja segue"],
-  "versaoSegura": "versao do conteudo reescrita para estar 100% em conformidade (manter o mesmo tom e objetivo)",
-  "dicas": ["5 dicas para manter conteudo sempre em conformidade"]
+  "status": "Seguro | Risco Baixo | Risco Medio | Risco Alto | Perigoso",
+  "score": 0,
+  "violacoes": ["lista de violacoes encontradas"],
+  "palavrasSensiveis": ["lista de palavras que podem causar problemas"],
+  "sugestoes": ["como reescrever para ficar seguro"],
+  "explicacao": "por que foi classificado assim"
 }`,
       },
     ],
     response_format: { type: "json_object" },
   });
 
-  const content = response.choices[0]?.message?.content;
   if (!content) throw new Error("No response from AI");
   return JSON.parse(content);
 }
 
 export async function aiCompetitorAnalysis(profile: UserProfile, concorrente: string) {
   const perfCtx = await buildPerformanceContext(profile.nicho);
-  const response = await openai.chat.completions.create({
-    model: "gpt-4.1-nano",
+  const content = await getCompletion({
     messages: [
       {
         role: "system",
-        content: `Voce e um analista estrategico de marketing digital e especialista em inteligencia competitiva no Instagram. Voce analisa concorrentes e identifica oportunidades estrategicas.
-${perfCtx}
-
-Responda APENAS em JSON. Portugues brasileiro. Sem emojis.`,
+        content: buildSystemPrompt(profile, perfCtx, "concorrencia"),
       },
       {
         role: "user",
@@ -768,7 +713,6 @@ Retorne JSON com esta estrutura exata:
     response_format: { type: "json_object" },
   });
 
-  const content = response.choices[0]?.message?.content;
   if (!content) throw new Error("No response from AI");
   return JSON.parse(content);
 }

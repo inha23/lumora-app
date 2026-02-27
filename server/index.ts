@@ -152,7 +152,6 @@ function configureExpoAndLanding(app: express.Application) {
     "templates",
     "landing-page.html",
   );
-  const landingPageTemplate = fs.readFileSync(templatePath, "utf-8");
   const appName = getAppName();
 
   log("Serving static Expo files with dynamic manifest routing");
@@ -172,6 +171,9 @@ function configureExpoAndLanding(app: express.Application) {
     }
 
     if (req.path === "/") {
+      // Re-read template on each request in dev for easier editing, or just use the cached version
+      // For performance, we'd cache it, but let's ensure it's fresh if we just edited it
+      const landingPageTemplate = fs.readFileSync(templatePath, "utf-8");
       return serveLandingPage({
         req,
         res,

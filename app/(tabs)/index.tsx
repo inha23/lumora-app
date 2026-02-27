@@ -7,6 +7,7 @@ import {
   Pressable,
   Platform,
   ActivityIndicator,
+  Image,
 } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -157,7 +158,13 @@ export default function HomeScreen() {
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
         >
-          <Text style={styles.heroTitle}>Lumora</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+            <Image 
+              source={require('@/assets/images/icon.png')} 
+              style={{ width: 48, height: 48, borderRadius: 12, marginRight: 12 }} 
+            />
+            <Text style={styles.heroTitle}>Lumora</Text>
+          </View>
           <Text style={styles.heroSubtitle}>
             Clareza estratégica + execução rápida\n+ foco em vendas
           </Text>

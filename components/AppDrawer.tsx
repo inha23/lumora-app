@@ -7,6 +7,7 @@ import {
   Platform,
   Animated as RNAnimated,
   Dimensions,
+  Image,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -124,14 +125,10 @@ export default function AppDrawer() {
         ]}
       >
         <View style={styles.header}>
-          <LinearGradient
-            colors={C.gradient.gold}
-            style={styles.logoCircle}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-          >
-            <Ionicons name="sparkles" size={22} color={C.midnight} />
-          </LinearGradient>
+          <Image 
+            source={require('@/assets/images/icon.png')} 
+            style={styles.logoImage} 
+          />
           <View style={styles.headerInfo}>
             <Text style={styles.appName}>Lumora</Text>
             {profile && (
@@ -230,12 +227,10 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     gap: 12,
   },
-  logoCircle: {
+  logoImage: {
     width: 42,
     height: 42,
     borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
   },
   headerInfo: {
     flex: 1,

@@ -56,7 +56,9 @@ context/
 
 ### AI Engine (server/ai-engine.ts)
 
-- OpenAI integration via Replit AI Integrations (gpt-4.1-nano) — FREE, no API key needed
+- Dual AI integration:
+  - OpenAI via Replit AI Integrations (gpt-4.1-nano) — FREE
+  - Groq API (Llama 3.1 8B) — Free alternative, enabled via `USE_GROQ=true` and `GROQ_API_KEY`
 - 9 generation endpoints: strategy, content, sales, calendar, funnel, traffic, viral-score, compliance-check, competitor-analysis
 - All prompts enriched with:
   - Performance data from historical posts (learned patterns, emotion weights, top hooks)
@@ -64,6 +66,7 @@ context/
   - Context-specific knowledge selection based on content type
 - Pipeline: DADOS → PADRAO → HIPOTESE → TESTE MENTAL → DECISAO ESTRATEGICA
 - Automatic post saving on content generation for performance tracking
+- Graceful fallback: If Groq fails or is disabled, falls back to OpenAI; if OpenAI fails, falls back to local engine.
 
 ### Offline Fallback System
 
