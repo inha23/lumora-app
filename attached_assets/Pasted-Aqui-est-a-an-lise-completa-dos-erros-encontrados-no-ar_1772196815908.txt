@@ -1,0 +1,70 @@
+Aqui está a análise completa dos erros encontrados no arquivo knowledge-base.ts:
+
+🔴 Erros Críticos (TypeScript / Lógica)
+1. DEFAULT_NICHO não está definido no arquivo (linha 1101–1107)
+A função getNichoData referencia DEFAULT_NICHO, mas essa constante não existe em nenhum lugar do arquivo. Isso causará um erro de runtime e quebra a função inteira.
+
+// ❌ DEFAULT_NICHO não existe
+dores: [...DEFAULT_NICHO.dores].map(...)
+
+
+Solução: Criar e exportar a constante DEFAULT_NICHO antes da função, ou fazer fallback para um dos nichos existentes.
+
+🟡 Erros de Tipagem / Estrutura
+2. Interface NichoData usa acento em propriedade (linha 4)
+
+objeções: string[]; // ❌ Acento em nome de propriedade
+
+
+O TypeScript permite, mas é péssima prática — pode causar problemas de encoding, serialização e acesso via índice. O correto seria objecoes ou objections.
+3. Objeto GATILHOS_MENTAIS não tem tipo explícito declarado
+O objeto é inferido implicitamente. Para um knowledge base que será reutilizado, o ideal é tipar explicitamente:
+
+// ❌ Sem tipo
+export const GATILHOS_MENTAIS = { ... }
+// ✅ Com tipo
+export const GATILHOS_MENTAIS: Record<string, string[]> = { ... }
+
+
+🟠 Erros de Conteúdo / Copy (Typos que vão aparecer no app)
+Linha 74: "Só para quem entrar está semana" → deveria ser “esta semana”
+Linha 78: "Ultimo dia para garantir" → deveria ser “Último dia” (falta acento)
+Linha 80: "Essa condição e só até {prazo}" → “é só” (falta acento no “e”)
+Linha 86: "Vejá o que {publico} está dizendo" → “Veja” (acento errado)
+Linha 93: "Já ajudei +{n} {publico} a alcancar" → “alcançar” (falta cedilha)
+Linha 99: "Vou te entregar de graca o que" → “de graça” (falta cedilha)
+Linha 101: "Salva esse post: e um mini-curso" → “é um mini-curso” (falta acento)
+Linha 129: "quando você da algo util de graca" → “dá algo útil de graça”
+Linha 129: "sejá engajando" → “seja engajando” (acento errado)
+Linha 133: "sejá vulnerável" → “seja vulnerável” (acento errado)
+Linha 503: "Dinamica que engajá a turma" → “engaja” (acento errado — padrão recorrente no arquivo)
+
+🔵 Problemas de Design / Boas Práticas
+4. Placeholders inconsistentes nos templates
+Nos GATILHOS_MENTAIS, os placeholders usam {n}, {prazo}, {bonus}, {nicho} etc., mas não há nenhuma função auxiliar para fazer o replace desses valores. Se o app não tratar isso, o usuário verá {n} literalmente na tela.
+Solução sugerida: Criar uma função fillTemplate(template: string, vars: Record<string, string>): string.
+5. Nenhuma validação de entrada em getHashtags
+
+export function getHashtags(nicho: string, extra: string[], ...)
+
+
+Se extra vier como undefined o .map() vai quebrar. Adicione um valor padrão:
+
+extra: string[] = []
+
+
+6. Estruturas de Story/Legenda sem tipagem
+Os arrays SEQUENCIAS_STORIES e ESTRUTURAS_LEGENDA são tipados implicitamente como { nome: string, stories: string[] }[] mas não têm uma interface declarada, dificultando manutenção.
+
+Resumo
+
+
+
+|Categoria                          |Qtd|
+|-----------------------------------|---|
+|🔴 Erros críticos (quebram o app)   |1  |
+|🟡 Erros de tipagem/estrutura       |3  |
+|🟠 Typos no conteúdo/copy           |10+|
+|🔵 Problemas de design/boas práticas|3  |
+
+O erro mais urgente é o DEFAULT_NICHO indefinido — qualquer nicho que não esteja no NICHOS_DATABASE vai quebrar a aplicação em runtime. Quer que eu corrija o arquivo completo?​​​​​​​​​​​​​​​​

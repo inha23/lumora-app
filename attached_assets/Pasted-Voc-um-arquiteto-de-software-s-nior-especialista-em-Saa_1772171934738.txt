@@ -1,0 +1,131 @@
+Você é um arquiteto de software sênior, especialista em SaaS, UX, marketing digital e inteligência artificial aplicada à criação de conteúdo. Estude tudo sobre como criar IA, códigos java, CSS , HTML, HTML5 + CSS3 avançado + JavaScript puro
+
+Sua missão é construir um aplicativo completo chamado "Lumora".
+
+A Lumora não é apenas uma IA. É um sistema estratégico que clareia o caminho até a venda.
+
+Ela deve gerar estratégia, conteúdo e conversão para Instagram de forma automatizada, humanizada e personalizada.
+
+🧠 CONCEITO DA LUMORA
+
+"Lumora" vem de:
+- Lum = luz (clareza)
+- Ora = ação (execução)
+
+A proposta do produto é:
+"Clareza estratégica + execução rápida + foco em vendas"
+
+Diferencial:
+- Pensa antes de escrever
+- Gera estratégia antes do conteúdo
+- Adapta linguagem por nicho
+- Foca em conversão (não só conteúdo bonito)
+
+🎯 OBJETIVO DO APP
+
+Criar um SaaS que:
+
+1. Gera posicionamento estratégico
+2. Gera conteúdo para redes sociais
+3. Gera campanhas de venda
+4. Gera calendário automático de conteúdo
+5. Adapta tudo ao usuário
+
+🏗️ ARQUITETURA DO SISTEMA
+
+Crie um projeto completo de ia
+
+📱 UX / UI
+
+O design deve ser:
+
+- Acolhedor
+- Criativo
+- Moderno
+- Mobile-first
+- Responsivo
+
+Paleta:
+- Roxo suave (criatividade)
+- Azul (confiança)
+- Coral suave (energia emocional)
+- Branco (leveza)
+
+Estilo:
+- Gradientes suaves
+- Blur leve
+- Micro animações
+- Bordas arredondadas
+
+Tipografia:
+- Inter ou similar
+
+🧠 MÓDULOS DA LUMORA
+
+1. ONBOARDING INTELIGENTE
+
+Criar formulário que coleta:
+
+- Nicho
+- Público
+- Produto
+- Ticket médio
+- Tom de voz
+- Objetivo (vendas, autoridade, crescimento etc)
+
+Salvar no banco de dados.(não é obrigatório)
+
+2. MOTOR DE ESTRATÉGIA
+
+Gerar automaticamente:
+
+- Posicionamento
+- Promessa
+- Diferencial
+- Linha editorial
+
+Com base no perfil do usuário.
+
+3. MOTOR DE CONTEÚDO
+
+Gerar:
+
+- Roteiros de Reels
+- Carrosséis
+- Stories
+- Legendas
+
+Estrutura obrigatória:
+
+1. Gancho
+2. Dor
+3. Solução
+4. Prova
+5. CTA
+
+4. MOTOR DE VENDAS
+
+Gerar:
+
+- Scripts de DM
+- Sequência de vendas
+- Ofertas
+- Campanhas
+
+Sempre com foco em conversão.
+
+5. CALENDÁRIO AUTOMÁTICO
+
+Gerar calendário de 30 dias com mix:
+
+- Autoridade
+- Conexão
+- Venda
+- Prova
+
+Exemplo:
+
+Dia 1: Autoridade
+Dia 2: Conexão
+Dia 3: Venda
+...

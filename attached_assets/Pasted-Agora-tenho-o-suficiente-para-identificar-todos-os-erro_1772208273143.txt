@@ -1,0 +1,57 @@
+Agora tenho o suficiente para identificar todos os erros. Vou analisar o erro principal e os demais problemas no código:​​​​​​​​​​​​​​​​
+
+Agora tenho tudo que preciso. Aqui está a análise completa dos erros:
+
+🔴 Erro Principal (o que você está vendo)
+“Objects are not valid as a React child” — originado em strategy.tsx linha 23, no componente StrategyCard.
+Causa raiz: O prompt enviado para a IA no ai-engine.ts pede linhaEditorial como "5 pilares de conteudo com percentual e descricao detalhada", mas a descrição é ambígua. O GPT frequentemente interpreta isso e retorna um array de objetos { pilar, percentual, descricao } em vez de um array de strings. Quando esse objeto chega no StrategyCard, você tenta renderizá-lo diretamente dentro de um <Text> — e o React Native quebra.
+Solução no strategy.tsx: Quando o item de linhaEditorial for objeto, extraia o texto:
+
+// Em StrategyCard, onde renderiza content como array:
+content.map((item, i) => (
+  <View key={i} style={styles.listItem}>
+    <View style={styles.listDot} />
+    <Text style={styles.listText}>
+      {typeof item === 'string' ? item : `${item.pilar} (${item.percentual}): ${item.descricao}`}
+    </Text>
+  </View>
+))
+
+
+Solução mais robusta no ai-engine.ts: Deixar o prompt explícito que deve ser string simples:
+
+"linhaEditorial": ["EDUCATIVO (40%): descrição...", "AUTORIDADE (20%): descrição...", ...]
+
+
+🟠 Outros Erros Encontrados
+1. Sem tratamento de erro na UI (strategy.tsx)
+Se a API retornar { error: "..." } (ex: falha de rate limit, perfil incompleto), o código faz setStrategy(data) com um objeto de erro, e tenta renderizar strategy.posicionamento, que será undefined. Isso vai quebrar silenciosamente ou causar outro render error.
+Fix: Verificar se data.error existe antes de setar:
+
+if (data.error) { /* mostrar alerta */ return; }
+setStrategy(data);
+
+
+2. Tipo StrategyResult desatualizado (lib/content-engine.ts)
+O StrategyResult define linhaEditorial: string[], mas a IA pode retornar objetos. O tipo deveria ser string[] | {pilar: string, percentual: string, descricao: string}[] — ou o parsing deve ser feito no servidor antes de retornar ao cliente.
+3. frameworkRecomendado pode vir null/undefined
+Em strategy.tsx você usa optional chaining strategy.frameworkRecomendado?.sigla em alguns lugares, mas em outros lugares (como strategy.frameworkRecomendado.etapas) não há proteção — pode quebrar se a IA não retornar esse campo.
+4. Ausência de rate limit feedback ao usuário
+O servidor tem aiRateLimit, mas o cliente não trata o HTTP 429. O usuário simplesmente não vê resposta e o loading trava.
+5. model: "gpt-4.1-nano" (ai-engine.ts)
+Esse modelo não é padrão da OpenAI. Se a baseURL for de um proxy (Replit AI Integrations), ok — mas se a chave cair, o erro vai ser opaco.
+
+✅ Fix Imediato (resolve o crash)
+O mais rápido é corrigir no servidor, normalizando o linhaEditorial antes de retornar ao cliente. No routes.ts, após aiGenerateStrategy:
+
+const result = await aiGenerateStrategy(profile);
+// Normaliza linhaEditorial para sempre ser string[]
+if (Array.isArray(result.linhaEditorial)) {
+  result.linhaEditorial = result.linhaEditorial.map((item: any) =>
+    typeof item === 'string' ? item : `${item.pilar} (${item.percentual}): ${item.descricao}`
+  );
+}
+res.json(result);
+
+
+Isso resolve o problema sem mudar o frontend. Quer que eu gere os arquivos corrigidos?​​​​​​​​​​​​​​​​

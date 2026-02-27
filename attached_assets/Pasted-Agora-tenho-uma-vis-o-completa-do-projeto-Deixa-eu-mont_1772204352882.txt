@@ -1,0 +1,78 @@
+Agora tenho uma visão completa do projeto. Deixa eu montar a análise detalhada:
+
+Análise Completa — Lumora Enhance
+O que é o projeto
+Um app React Native (Expo) para criadores de conteúdo no Instagram, com um servidor Express + PostgreSQL no back-end. O app gera estratégias, conteúdos, scripts de vendas e calendários editoriais usando a OpenAI, com um sistema de performance learning baseado em dados históricos.
+
+🔴 Erros Críticos
+1. Modelo de IA inexistente — gpt-5-nano
+Todos os endpoints da IA (ai-engine.ts) usam model: "gpt-5-nano", que não existe. O modelo correto seria gpt-4o-mini ou gpt-4.1-nano. Isso causará falha em 100% das chamadas de IA em produção.
+2. Ausência de autenticação em todas as rotas
+O routes.ts não tem nenhum middleware de autenticação. Qualquer pessoa com acesso ao domínio pode chamar /api/ai/strategy, /api/ai/content, etc., gerando custos de API sem controle. O schema tem tabela users com senha, mas ela nunca é usada.
+3. Senhas armazenadas em texto plano
+O schema define password: text("password").notNull(), e o MemStorage cria usuários sem hash. Nunca chegou a ser usado, mas se for usado, é uma vulnerabilidade grave.
+4. MemStorage nunca persiste
+O storage.ts usa um Map em memória, mas o sistema de autenticação nunca é chamado pelas rotas. O banco PostgreSQL existe mas o módulo de usuário não é conectado a ele.
+5. Erro de acentuação em strings React Native
+O código usa padrão manual como {"\\u00E9"} (ex: "Estrat\\u00E9gia") em dezenas de lugares nas telas. Isso é desnecessário e propenso a erros — strings UTF-8 diretas funcionam normalmente em React Native.
+
+🟠 Pontos Fracos Estruturais
+6. Sem rate limiting nas rotas de IA
+Um único usuário pode disparar centenas de chamadas para a OpenAI consecutivamente. Não há throttle, debounce server-side nem proteção contra abuso.
+7. Sem variáveis de ambiente validadas no cliente
+O app mobile faz chamadas para EXPO_PUBLIC_DOMAIN (configurado via env), mas não há fallback claro se essa variável estiver ausente. O content-engine.ts no client faz fetch direto para o server, mas sem tratamento explícito de URL base.
+8. performancePosts salvo a cada geração de conteúdo, sem consentimento
+Em ai-engine.ts, toda vez que o usuário gera um conteúdo, o sistema automaticamente salva no banco (salvarPost). Não há opt-in do usuário, o que é problemático para privacidade.
+9. O sistema de feedback (atualizarFeedback) nunca é chamado pelo front-end
+Existe toda uma engine de performance learning (cálculo de score, atualização de pesos por nicho), mas nenhuma tela do app chama /api/performance/feedback. Os scores ficam todos em 0 eternamente, tornando o “aprendizado” inativo.
+10. ProfileContext usa useMemo incorretamente
+
+const value = useMemo(() => ({
+  profile, isLoading, hasProfile,
+  saveProfile, clearProfile,
+}), [profile, isLoading]);
+
+
+saveProfile e clearProfile são recriados a cada render e deveriam ser envolvidos em useCallback. O useMemo aqui não previne re-renders filhos de forma confiável.
+11. Dados gerados localmente vs. via API — inconsistência arquitetural
+generateBio, getInsightsDoNicho, generateHashtagStrategy (chamadas na HomeScreen) são funções puramente locais baseadas em templates estáticos do knowledge-base.ts. Já aiGenerateStrategy, aiGenerateContent são chamadas de API com IA real. O usuário não sabe qual é qual, e a qualidade é muito desigual.
+
+🟡 Melhorias de Código
+12. detectarEmocao é muito frágil
+A detecção de emoção é baseada em includes() com palavras-chave hardcoded. Se a IA retornar uma emocao no JSON (parsed.emocao), ela já é usada — mas o fallback detectarEmocao(parsed.gancho) é impreciso e pode classificar errado.
+13. extrairPadroes faz análise em memória de até 20 posts, mas sem índice
+A query no PostgreSQL retorna os top 20 por score, mas a análise de padrões (contagem de emoções, estruturas, tipos) é feita com loops em JS. Para volumes maiores, seria melhor fazer no banco via SQL GROUP BY.
+14. CORS permite qualquer localhost
+
+const isLocalhost = origin?.startsWith("http://localhost:") || ...
+
+
+Em produção, isso permite que qualquer app local chame a API. Deveria ser restrito a NODE_ENV !== 'production'.
+15. Sem tratamento de erro na AsyncStorage em ProfileContext
+
+AsyncStorage.getItem(STORAGE_KEY).then((data) => {
+  if (data) { try { setProfile(JSON.parse(data)); } catch {} }
+  setIsLoading(false);
+});
+
+
+O .catch está ausente — se o AsyncStorage falhar, isLoading nunca vira false e o app trava na splash.
+16. Logging de resposta da API em produção
+O setupRequestLogging loga o JSON de resposta inteiro de todas as rotas /api. Em produção, isso pode expor conteúdo sensível gerado (scripts de vendas, conteúdos do usuário) nos logs do servidor.
+
+🟢 O que está bem feito
+	∙	Arquitetura de prompts bem estruturada: o buildSystemPrompt e o buildPerformanceContext são sofisticados, com injeção de contexto de performance nos prompts. É uma abordagem correta de RAG leve.
+	∙	Schema com Drizzle + Zod bem tipado: o shared/schema.ts é limpo e bem organizado, com boas inferências de tipo.
+	∙	Design visual consistente: o sistema de cores em constants/colors.ts é bem definido e aplicado uniformemente.
+	∙	ErrorBoundary implementado: existe um ErrorBoundary e ErrorFallback, o que é bom para resiliência do app.
+	∙	Separação cliente/servidor clara: o app não usa o banco diretamente — tudo passa pela API Express.
+	∙	Feedback háptico e animações: uso de expo-haptics e react-native-reanimated bem integrados para UX nativa.
+
+Prioridade de Correção Sugerida
+	1.	Imediato: corrigir o nome do modelo (gpt-5-nano → gpt-4o-mini)
+	2.	Crítico: adicionar autenticação nas rotas de IA + rate limiting
+	3.	Alta: corrigir ProfileContext (adicionar .catch no AsyncStorage + useCallback nas funções)
+	4.	Alta: conectar o front-end ao sistema de feedback de performance
+	5.	Média: remover strings unicode manuais e usar UTF-8 direto
+	6.	Média: restringir CORS em produção
+	7.	Baixa: unificar geração local vs. via IA com uma estratégia coerente​​​​​​​​​​​​​​​​
