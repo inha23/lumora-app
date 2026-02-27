@@ -160,3 +160,11 @@ context/
 | @expo/vector-icons | Ionicons, Feather icons |
 | openai | AI content generation |
 | drizzle-orm / pg | Database ORM |
+| @octokit/rest | GitHub integration |
+
+### GitHub Integration
+
+- Repository: https://github.com/inha23/lumora-app
+- GitHub client: server/github.ts (Replit connector with token refresh)
+- Push script: scripts/push-to-github.ts (pushes all project files to GitHub)
+- Run `npx tsx scripts/push-to-github.ts` to sync latest code to GitHub
